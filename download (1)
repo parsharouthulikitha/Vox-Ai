@@ -1,0 +1,99 @@
+import React from 'react';
+import { Bot, Mic, Clock, BarChart3, Settings, Sparkles } from 'lucide-react';
+import { SystemStatus } from '../types';
+
+interface HeaderProps {
+  currentRoute: string;
+  onNavigate: (route: string) => void;
+  systemStatus?: SystemStatus;
+}
+
+export const Header: React.FC<HeaderProps> = React.memo(({
+  currentRoute,
+  onNavigate
+}) => {
+  const navItems = [
+    { id: '/', label: 'Home', icon: Bot },
+    { id: '/assistant', label: 'Live Assistant', icon: Mic },
+    { id: '/studio', label: 'AI Studio', icon: Sparkles },
+    { id: '/history', label: 'History', icon: Clock },
+    { id: '/dashboard', label: 'Analytics', icon: BarChart3 },
+    { id: '/settings', label: 'Settings', icon: Settings }
+  ];
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        {/* Brand Logo */}
+        <div
+          onClick={() => onNavigate('/')}
+          className="flex items-center gap-3 cursor-pointer group"
+        >
+          <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-cyan-400 p-0.5 shadow-lg shadow-indigo-500/20 group-hover:shadow-indigo-500/40 transition-all">
+            <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-cyan-400 group-hover:scale-110 transition-transform" />
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-indigo-200 bg-clip-text text-transparent">
+                VoxAI
+              </span>
+              <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-950/80 text-indigo-300 border border-indigo-700/50 uppercase tracking-widest">
+                Voice 2.0
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-400 hidden sm:block">Talk to AI. Get Things Done.</p>
+          </div>
+        </div>
+
+        {/* System Status Indicators (Desktop) */}
+        <div className="hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-800/90 text-xs text-slate-300 backdrop-blur-md">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="font-medium text-slate-200">Speech Rec</span>
+          </div>
+          <span className="text-slate-700">•</span>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-cyan-400" />
+            <span className="font-medium text-slate-200">AI Engine</span>
+          </div>
+          <span className="text-slate-700">•</span>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-amber-400" />
+            <span className="font-medium text-slate-200">Tools Ready</span>
+          </div>
+          <span className="text-slate-700">•</span>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-blue-400" />
+            <span className="font-medium text-slate-200">TTS Active</span>
+          </div>
+        </div>
+
+        {/* Navigation Items */}
+        <nav className="flex items-center gap-1 sm:gap-2">
+          {navItems.map(item => {
+            const Icon = item.icon;
+            const isActive = currentRoute === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => onNavigate(item.id)}
+                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-1.5 ${
+                  isActive
+                    ? 'bg-indigo-600/20 text-cyan-300 border border-indigo-500/40 shadow-sm shadow-indigo-500/20'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
+                <span className="hidden sm:inline">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </header>
+  );
+});
+
+Header.displayName = 'Header';

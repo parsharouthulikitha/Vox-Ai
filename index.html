@@ -1,0 +1,235 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { AssistantState } from '../types';
+import { Mic, MicOff, Volume2 } from 'lucide-react';
+
+interface VoiceWaveformProps {
+  isListening: boolean;
+  isMuted?: boolean;
+  state?: AssistantState;
+  barCount?: number;
+  height?: number;
+  className?: string;
+}
+
+export const VoiceWaveform: React.FC<VoiceWaveformProps> = React.memo(({
+  isListening,
+  isMuted = false,
+  state = 'idle',
+  barCount = 48,
+  height = 64,
+  className = ''
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [micActive, setMicActive] = useState(false);
+  const [hasPermissionError, setHasPermissionError] = useState(false);
+
+  useEffect(() => {
+    let audioCtx: AudioContext | null = null;
+    let analyser: AnalyserNode | null = null;
+    let stream: MediaStream | null = null;
+    let animId: number;
+    let phase = 0;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let isComponentMounted = true;
+
+    async function initAudio() {
+      if (!isListening) {
+        setMicActive(false);
+        return;
+      }
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setHasPermissionError(true);
+        return;
+      }
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!isComponentMounted) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+
+        const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
+        audioCtx = new AudioCtxClass();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.8;
+
+        const source = audioCtx.createMediaStreamSource(stream);
+        source.connect(analyser);
+
+        setMicActive(true);
+        setHasPermissionError(false);
+      } catch (err) {
+        console.warn('VoiceWaveform: Web Audio API mic access failed or denied:', err);
+        if (isComponentMounted) {
+          setHasPermissionError(true);
+          setMicActive(false);
+        }
+      }
+    }
+
+    initAudio();
+
+    const render = () => {
+      const w = canvas.width;
+      const h = canvas.height;
+      const centerY = h / 2;
+
+      ctx.clearRect(0, 0, w, h);
+
+      phase += 0.08;
+
+      const bufferLength = analyser ? analyser.frequencyBinCount : 0;
+      const freqDataArray = analyser ? new Uint8Array(bufferLength) : null;
+      if (analyser && freqDataArray) {
+        analyser.getByteFrequencyData(freqDataArray);
+      }
+
+      const spacing = w / barCount;
+      const barWidth = Math.max(2, spacing - 2);
+
+      for (let i = 0; i < barCount; i++) {
+        let barHeight = 4;
+
+        if (isMuted) {
+          // Flat line with subtle muted pulsation
+          const sine = Math.sin(phase * 0.2 + i * 0.1);
+          barHeight = 3 + Math.abs(sine) * 2;
+        } else if (isListening && freqDataArray && freqDataArray.length > 0) {
+          // Map bar index to frequency array index
+          const sampleIndex = Math.floor((i / barCount) * (freqDataArray.length * 0.75));
+          const freqVal = freqDataArray[sampleIndex] || 0;
+          const normalized = freqVal / 255;
+          barHeight = Math.max(4, normalized * (h * 0.85) + Math.sin(phase + i * 0.2) * 3);
+        } else if (state === 'speaking') {
+          // Synthetic speech visualization
+          const sine = Math.sin(phase * 1.5 + i * 0.25) * Math.cos(phase * 0.8 + i * 0.1);
+          barHeight = Math.max(4, Math.abs(sine) * (h * 0.6) + 4);
+        } else if (state === 'thinking' || state === 'executing') {
+          // Animated loading wave pattern
+          const sine = Math.sin(phase * 2 + i * 0.3);
+          barHeight = Math.max(4, Math.abs(sine) * (h * 0.45));
+        } else {
+          // Idle gentle breathing wave
+          const sine = Math.sin(phase * 0.4 + i * 0.15);
+          barHeight = 4 + Math.abs(sine) * 6;
+        }
+
+        const x = i * spacing + spacing / 2 - barWidth / 2;
+
+        // Visual Gradient
+        const gradient = ctx.createLinearGradient(0, centerY - barHeight / 2, 0, centerY + barHeight / 2);
+
+        if (isMuted) {
+          gradient.addColorStop(0, '#f59e0b');
+          gradient.addColorStop(0.5, '#78350f');
+          gradient.addColorStop(1, '#451a03');
+        } else if (isListening) {
+          gradient.addColorStop(0, '#06b6d4');
+          gradient.addColorStop(0.5, '#3b82f6');
+          gradient.addColorStop(1, '#6366f1');
+        } else if (state === 'speaking') {
+          gradient.addColorStop(0, '#60a5fa');
+          gradient.addColorStop(0.5, '#3b82f6');
+          gradient.addColorStop(1, '#06b6d4');
+        } else if (state === 'thinking') {
+          gradient.addColorStop(0, '#a855f7');
+          gradient.addColorStop(0.5, '#ec4899');
+          gradient.addColorStop(1, '#8b5cf6');
+        } else if (state === 'executing') {
+          gradient.addColorStop(0, '#f59e0b');
+          gradient.addColorStop(0.5, '#f97316');
+          gradient.addColorStop(1, '#ef4444');
+        } else {
+          gradient.addColorStop(0, '#4f46e5');
+          gradient.addColorStop(1, '#312e81');
+        }
+
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(x, centerY - barHeight / 2, barWidth, barHeight, 3);
+        } else {
+          ctx.rect(x, centerY - barHeight / 2, barWidth, barHeight);
+        }
+        ctx.fill();
+      }
+
+      animId = requestAnimationFrame(render);
+    };
+
+    render();
+
+    return () => {
+      isComponentMounted = false;
+      cancelAnimationFrame(animId);
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+      }
+    };
+  }, [isListening, state, barCount]);
+
+  return (
+    <div className={`w-full flex flex-col items-center justify-center space-y-1.5 ${className}`}>
+      {/* Real-time Status Badge */}
+      <div className="flex items-center gap-2 text-[11px] font-mono">
+        {isMuted ? (
+          <span className="flex items-center gap-1.5 text-amber-300 bg-amber-950/80 px-2.5 py-0.5 rounded-full border border-amber-800/80">
+            <MicOff className="w-3 h-3 text-amber-400" />
+            <span>Microphone Stream: Muted (Paused)</span>
+          </span>
+        ) : isListening ? (
+          <span className="flex items-center gap-1.5 text-cyan-300 bg-cyan-950/80 px-2.5 py-0.5 rounded-full border border-cyan-800/80">
+            <Mic className="w-3 h-3 text-cyan-400 animate-pulse" />
+            <span>Real-time Audio Input: {micActive ? 'Active' : 'Listening...'}</span>
+          </span>
+        ) : state === 'speaking' ? (
+          <span className="flex items-center gap-1.5 text-blue-300 bg-blue-950/80 px-2.5 py-0.5 rounded-full border border-blue-800/80">
+            <Volume2 className="w-3 h-3 text-blue-400 animate-pulse" />
+            <span>Audio Output Waveform</span>
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5 text-slate-400 bg-slate-900/60 px-2.5 py-0.5 rounded-full border border-slate-800">
+            <MicOff className="w-3 h-3 text-slate-500" />
+            <span>Voice Visualizer Ready</span>
+          </span>
+        )}
+      </div>
+
+      {/* Canvas Spectrum Display */}
+      <div className="relative w-full max-w-md bg-slate-950/80 rounded-2xl p-2 border border-slate-800/80 shadow-inner backdrop-blur-md">
+        <canvas
+          ref={canvasRef}
+          width={400}
+          height={height}
+          className="w-full h-16 rounded-xl block pointer-events-none"
+        />
+
+        {isMuted && (
+          <div className="absolute inset-0 bg-slate-950/70 rounded-2xl flex items-center justify-center p-2 text-amber-300 text-[11px] text-center font-mono font-semibold backdrop-blur-[2px]">
+            [ Microphone Stream Paused - Muted ]
+          </div>
+        )}
+
+        {hasPermissionError && isListening && !isMuted && (
+          <div className="absolute inset-0 bg-slate-950/90 rounded-2xl flex items-center justify-center p-2 text-amber-400 text-[11px] text-center font-medium">
+            Microphone stream not accessible. Displaying simulated audio waves.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
+VoiceWaveform.displayName = 'VoiceWaveform';
+export default VoiceWaveform;

@@ -1,0 +1,147 @@
+import React from 'react';
+import {
+  Plus,
+  MessageSquare,
+  Sliders,
+  BarChart2,
+  Trash2,
+  ChevronRight
+} from 'lucide-react';
+import { Conversation } from '../types';
+
+interface SidebarProps {
+  currentRoute: string;
+  onNavigate: (route: string) => void;
+  conversations: Conversation[];
+  activeConversationId: string;
+  onSelectConversation: (id: string) => void;
+  onNewConversation: () => void;
+  onDeleteConversation: (id: string) => void;
+  isOpenMobile?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = React.memo(({
+  currentRoute,
+  onNavigate,
+  conversations,
+  activeConversationId,
+  onSelectConversation,
+  onNewConversation,
+  onDeleteConversation,
+  isOpenMobile = false,
+  onCloseMobile
+}) => {
+  return (
+    <aside
+      className={`fixed lg:static top-16 bottom-0 left-0 z-30 w-72 bg-slate-950/90 border-r border-slate-800/80 backdrop-blur-xl flex flex-col transition-transform duration-300 ${
+        isOpenMobile ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+      }`}
+    >
+      {/* New Conversation Action */}
+      <div className="p-4">
+        <button
+          onClick={() => {
+            onNewConversation();
+            if (onCloseMobile) onCloseMobile();
+          }}
+          className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/25 transition-all group cursor-pointer"
+        >
+          <Plus className="w-4 h-4 group-hover:rotate-90 transition-transform" />
+          <span>New Voice Session</span>
+        </button>
+      </div>
+
+      {/* Conversation History List */}
+      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1 scrollbar-thin scrollbar-thumb-slate-800">
+        <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+          <span>Voice History</span>
+          <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 font-mono text-[10px]">
+            {conversations.length}
+          </span>
+        </div>
+
+        {conversations.length === 0 ? (
+          <div className="p-4 text-center text-xs text-slate-500 italic">
+            No voice sessions yet. Tap 'New Voice Session' to start.
+          </div>
+        ) : (
+          conversations.map(conv => {
+            const isActive = conv.id === activeConversationId && currentRoute === '/assistant';
+            return (
+              <div
+                key={conv.id}
+                className={`group relative flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-all ${
+                  isActive
+                    ? 'bg-indigo-950/80 text-cyan-300 border border-indigo-700/60 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                }`}
+                onClick={() => {
+                  onSelectConversation(conv.id);
+                  onNavigate('/assistant');
+                  if (onCloseMobile) onCloseMobile();
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <MessageSquare className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-500'}`} />
+                  <div className="truncate">
+                    <p className="truncate font-semibold text-slate-200">{conv.title}</p>
+                    <p className="text-[10px] text-slate-500 truncate">{conv.date}</p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={e => {
+                    e.stopPropagation();
+                    onDeleteConversation(conv.id);
+                  }}
+                  className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-rose-400 transition-opacity"
+                  title="Delete Session"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Navigation Footer */}
+      <div className="p-3 border-t border-slate-800/80 space-y-1">
+        <button
+          onClick={() => {
+            onNavigate('/settings');
+            if (onCloseMobile) onCloseMobile();
+          }}
+          className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-colors ${
+            currentRoute === '/settings' ? 'bg-indigo-950/60 text-cyan-300' : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-indigo-400" />
+            <span>Voice & Assistant Settings</span>
+          </div>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+        </button>
+
+        <button
+          onClick={() => {
+            onNavigate('/dashboard');
+            if (onCloseMobile) onCloseMobile();
+          }}
+          className={`w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between transition-colors ${
+            currentRoute === '/dashboard' ? 'bg-indigo-950/60 text-cyan-300' : 'text-slate-400 hover:bg-slate-900/60 hover:text-slate-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <BarChart2 className="w-4 h-4 text-cyan-400" />
+            <span>Analytics & Usage</span>
+          </div>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+        </button>
+      </div>
+    </aside>
+  );
+});
+
+Sidebar.displayName = 'Sidebar';
